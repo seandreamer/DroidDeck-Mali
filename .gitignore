@@ -42,3 +42,4 @@ app/src/main/assets/directaudio/
 
 # Session logs and other files pulled down by the Google Drive connector
 google_drive/
+/artifacts/o3/

@@ -1,4 +1,63 @@
-1<p align="center">
+# DroidDeck-Mali 玄戒 O3 适配进度
+
+更新于 2026-12-15 · 本地分支 `feature/xring-o3` · [原始基线 eec690d](https://github.com/seandreamer/DroidDeck-Mali/tree/eec690d5240af4a3bccc5db87f887007bf838749)
+
+**当前阶段：已构建 Linux ARM64 驱动包，离线加载通过。下一步是完成配套 APK 构建，并验证实际 GPU 枚举和画面输出。** 平板工作期间不连接 ADB，不改系统设置，不占用 DP-in。
+
+## 目标和判断依据
+
+设备是小米平板 9 Pro Max（yingtian），玄戒 O3，Android Vulkan 曾报告 `Mali-G2-Ultra-NX MC16`。用户反馈《女神异闻录 5 皇家版》（P5R）约 40 FPS，偶尔降到 10 FPS，相当于帧时间从约 25 ms 拉长到 100 ms。旧安装已删除，原驱动版本、渲染路径和实际分辨率待核实。
+
+先减少长帧，再提升画面清晰度。以 1280×720 为基准，单独测试 1600×900。记录帧时间第 95 百分位、超过 50 ms 的帧数和游戏实际分辨率。尚无新版实机帧率数据。
+
+| 选择 | 理由 | 需要验证 |
+| --- | --- | --- |
+| 优先移植 [O3 版 PanVK](https://github.com/freefrank/mali-g2-panvk/tree/1dad5deafa5d3811c2682ae8fc7e1b782e708f68/driver) | 已有 G2 架构和 kbase 后端，能在 Linux 容器中尝试直接访问 GPU | 内核接口、内存共享、同步和实际渲染 |
+| 先打通 Wayland | Gamescope 需要把画面交给 Android 侧合成器 | 当前包没有原生 X11 WSI，部分客户端可能无法启动。未证明零拷贝 |
+| 保留 MaliBridge 作为对照 | 原厂驱动优化可能抵消桥接的通信成本 | 同机同场景测试前，不能判断哪条路径更快 |
+| 两项性能实验默认关闭 | 分别隔离 Steam 后台负载和单游戏分辨率问题 | 每轮只开一项，确认有收益再保留 |
+
+## 任务清单
+
+- [x] 从用户的 fork 建独立分支，保留原有 G615 分支。
+- [x] 修复 Android 端 GPU 名称识别，增加 [只读采样工具](tools/o3_trace.py)。两个 Java 测试和六个 Python 测试通过。
+- [x] 新增 O3 的 Linux GPU 探测分支及中英文性能选项。可单独限制 Steam 网页进程到 CPU 0–3，或启用两个 Xwayland 服务。保留软件模式和手动设置优先级。
+- [x] 在 WSL Ubuntu 中构建宿主机着色器工具、ARM64 无显示版和 Wayland 版 PanVK。补全 Mesa Wayland 加载代码和 Vulkan 头文件。
+- [x] 从原驱动包的 MIT 适配器源码重新编译 O3 版本，打包并校验 ELF 架构、glibc 依赖和 ZIP 完整性。
+- [x] 在 QEMU 中分别加载后端和按 DroidDeck 导入规则改名的适配器。两条路径均协商到 ICD 7，报告 Vulkan 1.4.363，能创建和销毁启用 Wayland 扩展的 Vulkan 实例。
+- [ ] 完成 Android 应用构建。当前仅验证过部分资源和独立测试，仍需核对 SDK 34、NDK、Rust 和原生资源构建链。
+- [ ] 平板方便调试后，先检查导入、实际 GPU 名称、设备枚举、逻辑设备创建和交换链呈现。确认不会回退到软件渲染，再启动 Steam。
+- [ ] 验证 Gamescope、Steam 和 DXVK 的设备选择，检查是否需要补充 X11 WSI、DMA-BUF 或同步支持。若黑屏或卡死，停止实验并保留日志。
+- [ ] 按 [P5R 对照测试方案](docs/o3-p5r-zh.md) 重建基线，比较 720p、900p、冷缓存和热缓存，记录温控与帧时间。之后再决定是否调整默认值。
+
+## 本地交付物与复查入口
+
+| 文件 | 用途 |
+| --- | --- |
+| [O3 PanVK Alpha 1](artifacts/o3/DroidDeck-Xring-O3-PanVK-alpha1.zip) | 本地实验性 Linux 运行时驱动，约 6 MiB。需要 glibc 2.38 或更高，尚未在平板验证 |
+| [SHA256SUMS](artifacts/o3/SHA256SUMS) | 当前构建的校验值。构建产物仅保留在本机 |
+| [构建脚本](tools/o3-panvk/build.sh) · [适配器生成](tools/o3-panvk/adapter.py) | 固定源码版本，补齐 Wayland 源文件，交叉编译并打包 |
+| [打包校验](tools/o3-panvk/package.py) · [Vulkan 探针](tools/o3-panvk/probe.c) | 模拟导入后的文件名及动态加载，不提交 GPU 工作 |
+
+**驱动包不能直接作为 APK 安装。** 原 G615 版应用可能拒绝 O3 型号。QEMU 测试未涉及真实 GPU、显示服务器或游戏。编译器对上游部分清屏颜色和纹理拷贝代码给出了可能未初始化的警告，仍需结合实机画面复查。
+
+当前电脑的 WSL Ubuntu 构建目录为 `~/dd-o3`。已有独立工具链和 ARM64 sysroot，在 WSL 中可按以下方式复查。脚本会复用构建目录，下载缺失的源码，不会自动配置新机器的工具链。
+
+```bash
+cd ~/dd-o3
+source ./env
+WORK="$PWD" SYSROOT="$PWD/target" bash "$R/build.sh"
+```
+
+构建使用 Meson 1.8.5、Ninja、LLVM/Clang 17、SPIR-V Tools、AArch64 GCC 13、Wayland 协议 1.45 和 QEMU。新包输出到构建目录，复测后再更新工作区的副本和校验值。
+
+---
+
+## 原项目说明（G615 实验分支）
+
+以下兼容性说明和截图来自原项目，不能用作 O3 的测试结果。
+
+<p align="center">
   <picture>
     <source media="(prefers-color-scheme: dark)" srcset="artwork/droiddeck-banner-dark.svg">
     <img alt="DroidDeck" src="artwork/droiddeck-banner-light.svg" width="100%">
