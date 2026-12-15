@@ -1,0 +1,7 @@
+<resources>
+    <string name="o3_group">玄戒 O3 实验选项</string>
+    <string name="o3_web">限制 Steam 网页进程</string>
+    <string name="o3_web_hint">仅将 Steam 网页进程限制到核心 0–3。手动指定客户端核心时优先使用手动设置。重启硬件加速 Steam 会话后生效。</string>
+    <string name="o3_dual">独立游戏显示</string>
+    <string name="o3_dual_hint">开启两个 Xwayland 服务，允许单独设置游戏分辨率。会增加内存占用，重启硬件加速 Steam 会话后生效。</string>
+</resources>

@@ -74,6 +74,23 @@ fun PerformancePage(
         lede = stringResource(R.string.perf_lede),
         onBack = onDismiss,
     ) {
+        if (SessionPrefs.xringO3()) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            var web by remember { mutableStateOf(SessionPrefs.o3Web(context)) }
+            var dual by remember { mutableStateOf(SessionPrefs.o3Dual(context)) }
+            SettingsGroup(stringResource(R.string.o3_group)) {
+                ToggleRow(host, "o3Web", stringResource(R.string.o3_web),
+                    stringResource(R.string.o3_web_hint), web, onChange = {
+                        SessionPrefs.setO3Web(context, it)
+                        web = it
+                    })
+                ToggleRow(host, "o3Dual", stringResource(R.string.o3_dual),
+                    stringResource(R.string.o3_dual_hint), dual, onChange = {
+                        SessionPrefs.setO3Dual(context, it)
+                        dual = it
+                    })
+            }
+        }
         SettingsGroup(stringResource(R.string.perf_client_cores_group)) {
             ToggleRow(
                 host, "override", stringResource(R.string.perf_override),

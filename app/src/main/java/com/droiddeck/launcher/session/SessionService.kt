@@ -708,6 +708,16 @@ class SessionService : Service() {
         extraEnv().forEach { guest.add(it) }
         // The agent bridge's experiment lines (AgentEnv), after the user's so an agent's win.
         com.droiddeck.launcher.agent.AgentEnv.beginSession(this).forEach { guest.add(it) }
+        if (mali && !software && SessionPrefs.xringO3()) {
+            guest.add("BL_XRING_O3=1")
+            if (SessionState.mode == MODE_STEAM) {
+                if (SessionPrefs.o3Dual(this) && guest.none { it.startsWith("BL_XWAYLAND_COUNT=") })
+                    guest.add("BL_XWAYLAND_COUNT=2")
+                if (SessionPrefs.o3Web(this) && CpuCores.all.size == 10 &&
+                    !SessionPrefs.clientCpusOverride(this) && guest.none { it.startsWith("BL_CLIENT_CPUS=") })
+                    guest.add("BL_O3_WEB_ONLY=1")
+            }
+        }
         // Core masks, Bannerlator's two (cfca3912). The client's is sent whenever the override is
         // on, even naming every core: it exists to undo the pin Steam applies to its own interface
         // renderer, and the scheduler's default is exactly what that pin takes away. A game's is

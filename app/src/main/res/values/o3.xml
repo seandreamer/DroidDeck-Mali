@@ -1,0 +1,7 @@
+<resources>
+    <string name="o3_group">Xring O3 experiments</string>
+    <string name="o3_web">Limit Steam web helpers</string>
+    <string name="o3_web_hint">Use cores 0–3 for Steam web helpers only. A manual client override takes priority. Restart hardware Steam mode to apply.</string>
+    <string name="o3_dual">Separate game display</string>
+    <string name="o3_dual_hint">Use two Xwayland servers for per-game resolution. Uses more memory. Restart hardware Steam mode to apply.</string>
+</resources>

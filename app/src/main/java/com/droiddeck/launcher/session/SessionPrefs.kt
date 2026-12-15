@@ -275,6 +275,14 @@ object SessionPrefs {
         prefs(context).edit().putBoolean("wifiDiscoveryAsked", true).apply()
     }
 
+    fun xringO3(): Boolean = android.os.Build.VERSION.SDK_INT >= 31 &&
+        android.os.Build.DEVICE.equals("yingtian", true) && android.os.Build.SOC_MODEL.equals("O3", true)
+
+    fun o3Web(context: Context) = prefs(context).getBoolean("o3Web", false)
+    fun setO3Web(context: Context, on: Boolean) = prefs(context).edit().putBoolean("o3Web", on).apply()
+    fun o3Dual(context: Context) = prefs(context).getBoolean("o3Dual", false)
+    fun setO3Dual(context: Context, on: Boolean) = prefs(context).edit().putBoolean("o3Dual", on).apply()
+
     /**
      * Whether the client's own core pick is overridden. When on, BL_CLIENT_CPUS is sent even when
      * it names every core - unlike a game mask, the point here is to undo a pin Steam applies to

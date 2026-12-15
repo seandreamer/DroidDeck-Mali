@@ -316,6 +316,7 @@ if [ -z "${BL_INSIDE:-}" ]; then
   # is 960x720@30. BL_XWAYLAND_COUNT=2 in Download/droiddeck-env restores two servers.
   if [ "$mode" = steam ] && [ "${BL_XWAYLAND_COUNT:-1}" -gt 1 ]; then
     args+=(--xwayland-count "${BL_XWAYLAND_COUNT:-1}")
+    echo "== Steam Xwayland servers: $BL_XWAYLAND_COUNT"
     export STEAM_MULTIPLE_XWAYLANDS=1
   fi
   # Touch passes through to the client as touch until the client says otherwise, as SteamOS's
@@ -521,14 +522,25 @@ case $mode in
     # grown threads since it was last pinned: every fork is a round of traced syscalls, and a
     # beat that forked a taskset per process every 5 s did that for an hour. taskset -a, because
     # without it only a process's main thread moves and the renderer's workers stay where they were.
-    if [ -n "${BL_CLIENT_CPUS:-}" ]; then
-      step "client cores: $BL_CLIENT_CPUS"
+    if [ -n "${BL_CLIENT_CPUS:-}" ] || [ "${BL_O3_WEB_ONLY:-0}" = 1 ]; then
       (
+        web_only=0
+        if [ -z "${BL_CLIENT_CPUS:-}" ]; then
+          web_only=1
+          BL_CLIENT_CPUS=0-3
+          step "O3: steamwebhelper only on cores 0-3"
+        else
+          step "client cores: $BL_CLIENT_CPUS"
+        fi
         declare -A _bl_pinned=()
         for ((_i = 0; _i < 720; _i++)); do
           for _d in /proc/[0-9]*; do
             { IFS= read -r -d '' _c < "$_d/cmdline"; } 2>/dev/null || continue
-            case $_c in *steamwebhelper*|*steamrtarm64/steam|*gamescope*) ;; *) continue ;; esac
+            case $_c in
+              *steamwebhelper*) ;;
+              *steamrtarm64/steam|*gamescope*) [ "$web_only" = 0 ] || continue ;;
+              *) continue ;;
+            esac
             _t=("$_d"/task/*)
             _p=${_d#/proc/}
             [ "${_bl_pinned[$_p]:-}" = "${#_t[@]}" ] && continue

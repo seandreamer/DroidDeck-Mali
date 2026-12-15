@@ -53,6 +53,14 @@ if command -v vulkaninfo >/dev/null 2>&1; then
         echo "DD_MALI_VULKAN_PROBE_FAILED: exit $result; do not interpret library-load success as hardware support"
         exit 78
     fi
+    if [ "${BL_XRING_O3:-0}" = 1 ]; then
+        if ! printf '%s\n' "$output" | grep -Eiq '^[[:space:]]*deviceName[[:space:]]*=[[:space:]]*Mali-G2-Ultra-NX([[:space:]]|\(|$)'; then
+            echo "DD_MALI_WRONG_GPU: expected Mali-G2-Ultra-NX on Xring O3; verify the imported ICD"
+            exit 78
+        fi
+        echo "DD_MALI_GPU_REPORTED: Mali-G2-Ultra-NX; rendering remains unverified"
+        exit 0
+    fi
     if ! printf '%s\n' "$output" | grep -Eq 'Mali-G615([[:space:]]|\(|$)'; then
         echo "DD_MALI_WRONG_GPU: this experiment targets the Mali-G615; selected driver did not report it"
         exit 78

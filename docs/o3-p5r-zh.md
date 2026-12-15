@@ -12,6 +12,16 @@ Android Vulkan 名称仅供识别。进入 Steam 界面不能说明 P5R 用了�
 
 基线的 tools/linuxfs/overlay/usr/local/bin/droiddeck-session 在外层 Mali 硬件会话调用 droiddeck-mali-check。若装有 vulkaninfo 和 timeout，探测成功后还要求摘要含 Mali-G615，否则以 78 退出。Android 端识别 O3 不会改变此检查。已能进入 Steam 的安装需对照实际 rootfs、日志中 DD_MALI_GPU_REPORTED、DD_MALI_PROBE_SKIPPED、DD_MALI_WRONG_GPU 以及软件模式标记。不能从启动成功推断驱动适配，也不应仅放宽字符串检查。
 
+## feature/xring-o3 的改动
+
+Android 端仅在设备代号为 yingtian 且 SOC_MODEL 为 O3 时显示「性能 → 玄戒 O3 实验选项」。两个开关默认关闭，仅作用于硬件加速的 Steam 模式，重启会话生效。关闭两个开关即可恢复原调度和显示设置。
+
+1. 先保持两个开关关闭，建立基准。
+2. 单独打开「限制 Steam 网页进程」。在可见 10 核且未手动指定客户端核心时，尝试把 steamwebhelper 限制到 0–3。此选项不绑定游戏和 Gamescope。若菜单卡顿或游戏长帧增加，关闭。
+3. 关闭上一项，单独打开「独立游戏显示」。会话设为 900p，在 Steam 游戏属性里尝试 720p，确认游戏内实际尺寸。该选项启用两个 Xwayland 服务，可能增加内存占用或触发 800×600 回退。手动 BL_XWAYLAND_COUNT 优先。
+
+O3 硬件模式的探测与以上两个开关独立。若能运行 vulkaninfo，要求 deviceName 字段匹配 Mali-G2-Ultra-NX，只有 driverName 匹配不算通过。若 PanVK 报告不同别名，会拒绝启动并记录 DD_MALI_WRONG_GPU。缺少 vulkaninfo 或 timeout 时仍按原逻辑记录跳过。没有修改 PanVK 二进制、开启默认硬件加速或更改系统频率。
+
 ## 对照测试
 
 固定同一存档、镜头路线、亮度、供电和画质，关闭插帧和动态分辨率（如有），记录限帧和垂直同步设置。每组重启会话，先跑一次预热，再测同一路线 60 秒两次。记录首次和重复经过同一区域的差异。最后用首组再跑一次，检查热积累。
