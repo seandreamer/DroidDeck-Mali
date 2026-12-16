@@ -135,6 +135,30 @@ find "$steam_root" -depth -name '*\\*' | while read -r odd; do
     mv -f "$odd" "$fixed"
   fi
 done
+# Valve's client zips store every file as 0666 and rely on the Steam updater to add the
+# executable bits after unpacking. This launcher unpacks them itself, so do the same for ELF
+# binaries and #! scripts that lack them. Without this the client starts (steam.sh) but
+# steamwebhelper.sh, gldriverquery and steamwebhelper are "Permission denied", and the Steam
+# UI (CEF) never comes up.
+python3 - "$steam_root" <<'PY'
+import os, stat, sys
+root = sys.argv[1]
+for dirpath, _dirs, names in os.walk(root):
+    for name in names:
+        path = os.path.join(dirpath, name)
+        try:
+            if os.stat(path).st_mode & stat.S_IXUSR:
+                continue
+            with open(path, "rb") as handle:
+                head = handle.read(4)
+        except OSError:
+            continue
+        if head.startswith(b"\x7fELF") or head.startswith(b"#!"):
+            try:
+                os.chmod(path, 0o755)
+            except OSError:
+                pass
+PY
 echo "$steam_channel" > "$steam_root/package/beta"
 # The client's own install manifest, which it checks before deciding an update is needed: the
 # manifest just fetched, written under the name it reads on the next start. Every package file it
