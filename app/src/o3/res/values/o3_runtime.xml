@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DroidDeck O3</string>
+    <string name="gpuinfo_mali_experimental">Experimental Xring O3 runtime. Hardware rendering has not been validated.</string>
+    <string name="mali_integration_hint">Import the O3 Linux PanVK ZIP as the Runtime driver. Keep the Display driver on system Vulkan. Start at 720p with HDR and frame generation off.</string>
+</resources>

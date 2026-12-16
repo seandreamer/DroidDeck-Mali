@@ -71,7 +71,13 @@ def variantSuffixes = rootProject.file('tools/release/variants.txt').readLines()
     .collect { def f = it.trim().split(/\s+/); "${f[1]}=${f[2] == '-' ? '' : f[2]}" }
     .join(';')
 
+def o3Build = providers.gradleProperty('xringO3').orNull == 'true'
 android {
+    if (o3Build) {
+        sourceSets.debug.assets.srcDir(layout.buildDirectory.dir('o3-runtime/assets'))
+        sourceSets.debug.jniLibs.srcDir(layout.buildDirectory.dir('o3-runtime/jniLibs'))
+        sourceSets.debug.res.srcDir('src/o3/res')
+    }
     namespace 'com.droiddeck.launcher'
     compileSdk 34
     // The NDK is pinned by property so CI can hand in whatever the runner already has rather than
@@ -135,10 +141,10 @@ android {
 
     buildTypes {
         debug {
-            applicationIdSuffix ".mali.g615"
-            versionNameSuffix "-mali-g615-experimental"
+            applicationIdSuffix o3Build ? ".mali.o3" : ".mali.g615"
+            versionNameSuffix o3Build ? "-xring-o3-alpha2" : "-mali-g615-experimental"
             minifyEnabled false
-            signingConfig signingConfigs.testkey
+            signingConfig o3Build ? signingConfigs.debug : signingConfigs.testkey
         }
         release {
             minifyEnabled false

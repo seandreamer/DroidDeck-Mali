@@ -43,3 +43,6 @@ app/src/main/assets/directaudio/
 # Session logs and other files pulled down by the Google Drive connector
 google_drive/
 /artifacts/o3/
+
+# DSH sandbox ACL diagnosis/repair records (kept on disk for reference; not project source).
+.dsh-acl-recovery/

@@ -20,12 +20,12 @@
 ## 任务清单
 
 - [x] 从用户的 fork 建独立分支，保留原有 G615 分支。
-- [x] 修复 Android 端 GPU 名称识别，增加 [只读采样工具](tools/o3_trace.py)。两个 Java 测试和六个 Python 测试通过。
+- [x] 修复 Android 端 GPU 名称识别，增加 [只读采样工具](tools/o3_trace.py)。两个 Java 测试和七个 Python 测试通过（X11 WSI 探针测试随 alpha2 补上）。
 - [x] 新增 O3 的 Linux GPU 探测分支及中英文性能选项。可单独限制 Steam 网页进程到 CPU 0–3，或启用两个 Xwayland 服务。保留软件模式和手动设置优先级。
 - [x] 在 WSL Ubuntu 中构建宿主机着色器工具、ARM64 无显示版和 Wayland 版 PanVK。补全 Mesa Wayland 加载代码和 Vulkan 头文件。
 - [x] 从原驱动包的 MIT 适配器源码重新编译 O3 版本，打包并校验 ELF 架构、glibc 依赖和 ZIP 完整性。
 - [x] 在 QEMU 中分别加载后端和按 DroidDeck 导入规则改名的适配器。两条路径均协商到 ICD 7，报告 Vulkan 1.4.363，能创建和销毁启用 Wayland 扩展的 Vulkan 实例。
-- [ ] 完成 Android 应用构建。当前仅验证过部分资源和独立测试，仍需核对 SDK 34、NDK、Rust 和原生资源构建链。
+- [ ] 完成 Android 应用构建。O3 debug 变体（`gradlew assembleDebug -PxringO3=true -PskipRust=true`）已在 Windows 上验证通过：SDK 34 + NDK 27.3.13750724 + Kotlin 2.1 + CMake 编译成功，资源合并正确（应用名、GPU 提示文案均为 O3 版），applicationId=com.droiddeck.launcher.mali.o3、versionName=0.3.2-xring-o3-alpha2。完整可用 APK 走 CI：`tools/build_local.sh` 已支持 `DROIDDECK_O3=1`（→ `-PxringO3=true`，带 debug 守卫），并新增 [O3 CI workflow](.github/workflows/mali-o3-experimental.yml)（触发 `feature/xring-o3`，`DROIDDECK_BUILD_VARIANT=debug` + `DROIDDECK_O3=1`，发布 `DroidDeck-Xring-O3-debug.apk` 到 `xring-o3-latest`）。待办：push 该分支触发 CI；O3 驱动 ZIP（alpha2，本地 WSL 构建、gitignored）仍需发布或以后加 CI 重建。Windows 无法交叉编译原生件（build.sh 仅支持 Darwin/Linux 宿主），WSL 也缺 Java/Android SDK/NDK/Docker/Rust。
 - [ ] 平板方便调试后，先检查导入、实际 GPU 名称、设备枚举、逻辑设备创建和交换链呈现。确认不会回退到软件渲染，再启动 Steam。
 - [ ] 验证 Gamescope、Steam 和 DXVK 的设备选择，检查是否需要补充 X11 WSI、DMA-BUF 或同步支持。若黑屏或卡死，停止实验并保留日志。
 - [ ] 按 [P5R 对照测试方案](docs/o3-p5r-zh.md) 重建基线，比较 720p、900p、冷缓存和热缓存，记录温控与帧时间。之后再决定是否调整默认值。

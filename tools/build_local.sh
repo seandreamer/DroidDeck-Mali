@@ -20,6 +20,15 @@ case "$build_variant" in
     release) gradle_task=assembleRelease ;;
     *) echo "DROIDDECK_BUILD_VARIANT must be debug or release" >&2; exit 1 ;;
 esac
+# The Xring O3 build is a debug build whose application id, version name suffix and resources carry
+# the .mali.o3 identity (see app/build.gradle, -PxringO3=true). The O3 id/version/resources are
+# debug-only, so an O3 build must be a debug build; refuse the combination that would silently drop
+# the suffix and build the plain com.droiddeck.launcher app instead.
+o3_build=${DROIDDECK_O3:-0}
+if [[ "${o3_build}" == 1 && "${build_variant}" != "debug" ]]; then
+    echo "DROIDDECK_O3=1 requires DROIDDECK_BUILD_VARIANT=debug (the O3 suffix and resources are debug-only)" >&2
+    exit 1
+fi
 
 if [[ ! -x "${sdk_dir}/platform-tools/adb" ]]; then
     echo "Android SDK not found at ${sdk_dir}; set ANDROID_HOME or ANDROID_SDK_ROOT." >&2
@@ -342,8 +351,13 @@ else
     fi
 fi
 
+gradle_o3_arg=""
+if [[ "${o3_build}" == 1 ]]; then
+    gradle_o3_arg="-PxringO3=true"
+fi
+
 cd "${repo_root}"
-./gradlew "${gradle_task}" --console=plain -PndkVersion="${ndk_version}" ${gradle_rust_arg}
+./gradlew "${gradle_task}" --console=plain -PndkVersion="${ndk_version}" ${gradle_rust_arg} ${gradle_o3_arg}
 python3 tools/release/check_session_assets.py "app/build/outputs/apk/${build_variant}/app-${build_variant}.apk"
 cp -p "${bundle_backup}" "${bundle_asset}"
 bundle_replaced=0

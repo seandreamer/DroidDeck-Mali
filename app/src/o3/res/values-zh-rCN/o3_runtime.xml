@@ -1,0 +1,5 @@
+<resources>
+    <string name="app_name">DroidDeck O3</string>
+    <string name="gpuinfo_mali_experimental">玄戒 O3 实验版。硬件渲染尚未实机验证。</string>
+    <string name="mali_integration_hint">将 O3 版 PanVK ZIP 导入为 Linux 运行时驱动。显示驱动保留系统 Vulkan。首次测试建议使用 720p，关闭 HDR 和插帧。</string>
+</resources>
