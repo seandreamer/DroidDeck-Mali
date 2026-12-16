@@ -26,16 +26,19 @@ int main(int argc, char **argv) {
         wayland |= !strcmp(props[i].extensionName, "VK_KHR_wayland_surface");
     free(props);
     CHECK(wayland);
-    const char *extensions[] = {"VK_KHR_surface", "VK_KHR_wayland_surface"};
+    const char *extensions[] = {"VK_KHR_surface", "VK_KHR_wayland_surface",
+                                "VK_KHR_xcb_surface", "VK_KHR_xlib_surface"};
     VkInstanceCreateInfo info = {.sType = VK_STRUCTURE_TYPE_INSTANCE_CREATE_INFO,
-        .enabledExtensionCount = 2, .ppEnabledExtensionNames = extensions};
+        .enabledExtensionCount = 4, .ppEnabledExtensionNames = extensions};
     VkInstance instance;
     PFN_vkCreateInstance create = (void *)get(NULL, "vkCreateInstance");
     CHECK(create && create(&info, NULL, &instance) == VK_SUCCESS);
     CHECK(get(instance, "vkCreateWaylandSurfaceKHR"));
+    CHECK(get(instance, "vkCreateXcbSurfaceKHR"));
+    CHECK(get(instance, "vkCreateXlibSurfaceKHR"));
     PFN_vkDestroyInstance destroy = (void *)get(instance, "vkDestroyInstance");
     CHECK(destroy);
     destroy(instance, NULL);
-    puts("Wayland instance OK. No physical GPU tested.");
+    puts("Wayland + XCB + Xlib instance OK. No physical GPU tested.");
     return 0;
 }

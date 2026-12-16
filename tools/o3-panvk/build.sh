@@ -35,6 +35,16 @@ fetch driver/include/vulkan/vulkan_wayland.h 6c4146149d45bcbb5a22c7540feaa396ee9
 sed -n '/^if with_platform_wayland/,/^endif/p' loader26 |
     sed "s/'linux-dmabuf-v1': mod_wl.find_protocol('linux-dmabuf', state : 'stable'/'linux-dmabuf-unstable-v1': mod_wl.find_protocol('linux-dmabuf', state : 'unstable'/" > driver/src/loader/meson.build
 echo 'b1ad82527993b917ea8ca83d30b43ad1f82f37eb13219ceba1621ab5f38422aa  driver/src/loader/meson.build' | sha256sum -c -
+mkdir -p driver/src/x11
+while read -r hash file; do
+    case "$file" in
+        driver/src/*) url="https://raw.githubusercontent.com/chaotic-cx/mesa-mirror/mesa-26.3.0/${file#driver/}" ;;
+        driver/include/vulkan/*) url="https://raw.githubusercontent.com/KhronosGroup/Vulkan-Headers/v1.4.363/${file#driver/}" ;;
+        *) exit 1 ;;
+    esac
+    fetch "$file" "$hash" "$url"
+done < "$R/x11.sha256"
+bash -e "$R/x11.sh"
 common=(-Dbuildtype=release -Dvulkan-drivers=panfrost -Dgallium-drivers= -Dgles1=disabled -Dgles2=disabled -Degl=disabled -Dglx=disabled -Dgbm=disabled -Dtools= -Dvideo-codecs= -Dlibunwind=disabled -Dlmsensors=disabled -Dzstd=disabled)
 meson setup hostbuild driver "${common[@]}" -Dmesa-clc=enabled -Dprecomp-compiler=enabled -Dplatforms= -Dllvm=enabled -Dshared-llvm=enabled
 tools=(src/compiler/clc/mesa_clc src/compiler/spirv/vtn_bindgen2 src/panfrost/clc/panfrost_compile)
@@ -64,9 +74,9 @@ cpu_family = 'aarch64'
 cpu = 'aarch64'
 endian = 'little'
 CROSS
-meson setup armbuild driver --cross-file arm.ini "${common[@]}" -Db_ndebug=true -Dmesa-clc=system -Dprecomp-compiler=system -Dplatforms=wayland -Dlegacy-wayland= -Dllvm=disabled -Dperfetto=false -Dvulkan-layers=
-ninja -C armbuild -j"${JOBS:-6}" src/panfrost/vulkan/libvulkan_panfrost.so
-cp armbuild/src/panfrost/vulkan/libvulkan_panfrost.so kit/libpanvk_backend.so
+meson setup xbuild driver --cross-file arm.ini "${common[@]}" -Db_ndebug=true -Dmesa-clc=system -Dprecomp-compiler=system -Dplatforms=wayland,x11 -Dlegacy-wayland= -Dllvm=disabled -Dperfetto=false -Dvulkan-layers=
+ninja -C xbuild -j"${JOBS:-6}" src/panfrost/vulkan/libvulkan_panfrost.so
+cp xbuild/src/panfrost/vulkan/libvulkan_panfrost.so kit/libpanvk_backend.so
 python3 "$R/adapter.py" adapter.c
 cc=(aarch64-linux-gnu-gcc --sysroot="$SYSROOT" -Idriver/include -O2)
 "${cc[@]}" -shared -fPIC -fvisibility=hidden -Wl,-z,defs adapter.c -ldl -pthread -o kit/libvulkan_droiddeck_mali.so

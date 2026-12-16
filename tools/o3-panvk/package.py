@@ -32,14 +32,14 @@ def check(lib):
 for name in [adapter, backend]:
     check(Path("kit", name))
 meta = dict(schemaVersion=1, kind="linux-vulkan-icd",
-            name="DroidDeck Xring O3 PanVK (Wayland alpha 1)",
+            name="DroidDeck Xring O3 PanVK (Wayland + X11 alpha 2)",
             driverVersion="Mesa 27.0.0-devel " + revision[:8],
             minGlibc="2.38", libc="glibc", vulkanApiVersion="1.4.363",
             gpuVendor="mali", gpu="Mali-G2-Ultra-NX MC16", kernelInterface="mali_kbase CSF",
             backendLibraryName=backend, backendSha256=digest(Path("kit", backend)),
             adapterSha256=digest(Path("kit", adapter)), sourceRevision=revision,
             status="experimental-not-device-validated")
-out = Path("DroidDeck-Xring-O3-PanVK-alpha1.zip")
+out = Path("DroidDeck-Xring-O3-PanVK-alpha2.zip")
 with tempfile.TemporaryDirectory(dir=".") as temp:
     folder = Path(temp)
     archive = folder / out.name
@@ -53,9 +53,9 @@ with tempfile.TemporaryDirectory(dir=".") as temp:
         for path in [Path("driver/LICENSE"), Path("driver/THIRD_PARTY_NOTICES.md"),
                      *sorted(Path("driver/LICENSES").glob("*.txt"))]:
             z.write(path, "licenses/" + path.name)
-        z.writestr("NOTICE.txt", f"""Experimental ARM64 Linux Wayland ICD. No hardware validation.
+        z.writestr("NOTICE.txt", f"""Experimental ARM64 Linux Wayland + X11 ICD. No hardware validation.
 PanVK https://github.com/freefrank/mali-g2-panvk/tree/{revision}/driver
-Additional Wayland helper from Mesa 26.3.0 and Vulkan-Headers v1.4.363.
+Additional X11 and Wayland helpers from Mesa 26.3.0 and Vulkan-Headers v1.4.363.
 The adapter is modified from DroidDeck Mali-G615 0.1.0 for Mali-G2-Ultra-NX.
 """)
     with zipfile.ZipFile(archive) as z:

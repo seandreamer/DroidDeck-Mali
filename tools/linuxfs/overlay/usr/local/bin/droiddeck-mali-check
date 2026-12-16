@@ -11,6 +11,16 @@ if [ ! -c /dev/mali0 ]; then
     echo "DD_MALI_CHECK_FAILED: /dev/mali0 is absent or is not a character device in the guest"
     exit 78
 fi
+if [ "${BL_XRING_O3:-0}" = 1 ]; then
+    echo "DD_O3_SESSION: size=${BL_WIDTH:-?}x${BL_HEIGHT:-?} fps=${BL_FPS:-0} refresh=${BL_REFRESH:-?} xwayland=${BL_XWAYLAND_COUNT:-1} web_only=${BL_O3_WEB_ONLY:-0} wsi_debug=${MESA_VK_WSI_DEBUG:-default}"
+    for node in /dev/mali0 /dev/dma_heap/system /dev/dma_heap/system-uncached; do
+        if [ -c "$node" ] && [ -r "$node" ] && [ -w "$node" ]; then
+            echo "DD_O3_NODE: $node visible, read/write permission reported"
+        else
+            echo "DD_O3_NODE: $node unavailable or restricted"
+        fi
+    done
+fi
 if ! python3 - "$icd" <<'PY'
 import ctypes, json, os, pathlib, sys
 try:
@@ -33,6 +43,24 @@ try:
     gipa.restype = ctypes.c_void_p
     if not gipa(None, b'vkCreateInstance'): raise RuntimeError('ICD has no vkCreateInstance entry point')
     print('DD_MALI_ICD_LOAD_OK: interface '+str(version.value)+'; '+str(library))
+    if os.environ.get('BL_XRING_O3') == '1':
+        class Extension(ctypes.Structure):
+            _fields_ = [('name', ctypes.c_char * 256), ('version', ctypes.c_uint32)]
+        fn = gipa(None, b'vkEnumerateInstanceExtensionProperties')
+        if not fn: raise RuntimeError('ICD lacks instance extension enumeration')
+        enum = ctypes.CFUNCTYPE(ctypes.c_int32, ctypes.c_char_p,
+            ctypes.POINTER(ctypes.c_uint32), ctypes.POINTER(Extension))(fn)
+        count = ctypes.c_uint32()
+        if enum(None, ctypes.byref(count), None) or not 0 < count.value <= 4096:
+            raise RuntimeError('invalid instance extension count')
+        props = (Extension * count.value)()
+        if enum(None, ctypes.byref(count), props):
+            raise RuntimeError('instance extension enumeration failed')
+        names = {p.name.decode('ascii') for p in props}
+        print('DD_O3_WSI: ' + ' '.join(f'{k}={int("VK_KHR_"+k+"_surface" in names)}'
+              for k in ('wayland', 'xcb', 'xlib')))
+        if not {'VK_KHR_surface', 'VK_KHR_wayland_surface'} <= names:
+            raise RuntimeError('Gamescope requires a Wayland-capable Linux ICD')
     print('DD_MALI_NOTE: loading an ICD is not proof of GPU rendering or Steam compatibility')
 except Exception as error:
     print('DD_MALI_CHECK_FAILED: '+str(error), file=sys.stderr)

@@ -1,2 +1,3 @@
 tools/linuxfs/overlay/usr/local/bin/* text eol=lf
 tools/o3-panvk/* text eol=lf
+tools/linuxfs/overlay/usr/bin/** text eol=lf
