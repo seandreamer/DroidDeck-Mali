@@ -46,12 +46,22 @@ trap 'rm -rf "$work"' EXIT
 curl -fsSL --retry 5 --retry-all-errors --retry-delay 3 --connect-timeout 20 \
   "$cdn/$manifest" -o "$work/manifest"
 version=$(awk -F'"' '$2 == "version" { print $4; exit }' "$work/manifest")
-# Every component block: its name, then the plain zip's file name and sha256.
+# Every component block: its name, then the file the client expects in package/ and its sha256.
+# Valve's current manifests list both the plain zip (`file`, `sha2`) and the VZ-compressed one
+# (`zipvz`, `sha2vz`); the client asks for the VZ file when one is listed, and for every block of
+# the manifest (the plain ones too), so take the VZ wherever it exists and keep nothing out.
 awk -F'"' '
   /^\t"/ && NF >= 3 && $4 == "" { block = $2 }
   $2 == "file" { file[block] = $4 }
   $2 == "sha2" { sha[block] = $4 }
-  END { for (b in file) if (b ~ /_all$/ || b ~ /_linuxarm64_linuxarm64$/) print b, file[b], sha[b] }
+  $2 == "zipvz" { vz[block] = $4 }
+  $2 == "sha2vz" { shavz[block] = $4 }
+  END {
+    for (b in file) {
+      if (b in vz) print b, vz[b], shavz[b]
+      else print b, file[b], sha[b]
+    }
+  }
 ' "$work/manifest" | sort > "$work/parts"
 [ -s "$work/parts" ] || { echo "droiddeck-steam-install: no client components in $manifest" >&2; exit 1; }
 total=$(grep -c . "$work/parts" 2>/dev/null || echo 0)
@@ -77,7 +87,37 @@ while read -r block file sum; do
   part_curl -C - "$cdn/$file" -o "$work/$file" ||
     { rm -f "$work/$file"; part_curl "$cdn/$file" -o "$work/$file"; }
   echo "$sum  $work/$file" | sha256sum -c --quiet
-  unzip -qo "$work/$file" -d "$steam_root"
+  case $file in
+    *.vz.*)
+      # VZa is Valve's LZMA container: "VZa", a 4-byte timestamp, 5 LZMA property bytes, a raw
+      # LZMA stream, then a 4-byte CRC32, the 4-byte output length and "zv". Its payload is the
+      # zip itself. Python's lzma decodes the raw stream with those properties; the footer is
+      # checked before anything is unpacked.
+      python3 - "$work/$file" "$work/unpacked.zip" <<'PY'
+import lzma, struct, sys, zlib
+raw = open(sys.argv[1], "rb").read()
+if not raw.startswith(b"VZa") or raw[-2:] != b"zv":
+    raise SystemExit("not a VZa file: " + sys.argv[1])
+props = raw[7:12]
+byte = props[0]
+lc, rest = byte % 9, byte // 9
+lp, pb = rest % 5, rest // 5
+dict_size = struct.unpack("<I", props[1:5])[0]
+crc, size = struct.unpack("<II", raw[-10:-2])
+data = lzma.decompress(raw[12:-10], format=lzma.FORMAT_RAW, filters=[{
+    "id": lzma.FILTER_LZMA1, "dict_size": dict_size, "lc": lc, "lp": lp, "pb": pb,
+}])
+if len(data) != size or (zlib.crc32(data) & 0xffffffff) != crc:
+    raise SystemExit("VZa length or CRC mismatch: " + sys.argv[1])
+open(sys.argv[2], "wb").write(data)
+PY
+      unzip -qo "$work/unpacked.zip" -d "$steam_root"
+      rm -f "$work/unpacked.zip"
+      ;;
+    *)
+      unzip -qo "$work/$file" -d "$steam_root"
+      ;;
+  esac
   # The package file itself, kept under the name the manifest gave it: before the client believes
   # the install it looks for every one of these in package/ and reports "Package file ... missing
   # or incorrect size" for each that is not there. Thrown away here, the first start downloads the
@@ -96,6 +136,11 @@ find "$steam_root" -depth -name '*\\*' | while read -r odd; do
   fi
 done
 echo "$steam_channel" > "$steam_root/package/beta"
+# The client's own install manifest, which it checks before deciding an update is needed: the
+# manifest just fetched, written under the name it reads on the next start. Every package file it
+# lists is already in package/ (above), so the first start verifies them and runs the client
+# instead of downloading the same ~640 MB again while the session sits on its loading screen.
+install -m 644 "$work/manifest" "$steam_root/package/$manifest.installed"
 ln -sfn "$steam_root/steamrtarm64" "$steam_root/steamrtarm32"
 chmod +x "$steam_root/steamrtarm64/steam" 2>/dev/null || true
 # What Valve's steam.sh sets up before it runs the client (it has no arm64 branch itself).
