@@ -1,0 +1,31 @@
+--- a/src/panfrost/lib/kmod/pan_kmod.c
++++ b/src/panfrost/lib/kmod/pan_kmod.c
+@@ -5,6 +5,7 @@
+ 
+ #include <stdio.h>
+ #include <string.h>
++#include <sys/stat.h>
+ #include <unistd.h>
+ #include <xf86drm.h>
+ 
+@@ -84,7 +85,19 @@
+    if (n <= 0)
+       return false;
+    target[n] = 0;
+-   return !strncmp(target, "/dev/mali", 9);
++   if (!strncmp(target, "/dev/mali", 9))
++      return true;
++
++   /* DroidDeck's runtime also exposes the Mali node as a DRM render node
++    * (/dev/dri/renderD*) for libdrm, and proot rewrites /proc/self/fd/N back to that
++    * guest path. The node is the same character device: compare device numbers with
++    * the kbase node to recover its identity. */
++   struct stat fd_stat, mali_stat;
++   if (fstat(fd, &fd_stat) || !S_ISCHR(fd_stat.st_mode) ||
++       stat("/dev/mali0", &mali_stat) || !S_ISCHR(mali_stat.st_mode))
++      return false;
++
++   return fd_stat.st_rdev == mali_stat.st_rdev;
+ }
+ 
+ struct pan_kmod_dev *

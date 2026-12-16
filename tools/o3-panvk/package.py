@@ -32,14 +32,14 @@ def check(lib):
 for name in [adapter, backend]:
     check(Path("kit", name))
 meta = dict(schemaVersion=1, kind="linux-vulkan-icd",
-            name="DroidDeck Xring O3 PanVK (Wayland + X11 alpha 2)",
+            name="DroidDeck Xring O3 PanVK (Wayland + X11 alpha 3)",
             driverVersion="Mesa 27.0.0-devel " + revision[:8],
             minGlibc="2.38", libc="glibc", vulkanApiVersion="1.4.363",
             gpuVendor="mali", gpu="Mali-G2-Ultra-NX MC16", kernelInterface="mali_kbase CSF",
             backendLibraryName=backend, backendSha256=digest(Path("kit", backend)),
             adapterSha256=digest(Path("kit", adapter)), sourceRevision=revision,
             status="experimental-not-device-validated")
-out = Path("DroidDeck-Xring-O3-PanVK-alpha2.zip")
+out = Path("DroidDeck-Xring-O3-PanVK-alpha3.zip")
 with tempfile.TemporaryDirectory(dir=".") as temp:
     folder = Path(temp)
     archive = folder / out.name

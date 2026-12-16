@@ -16,6 +16,12 @@ if [[ ! -d driver ]]; then
     echo "$rev" > .driver-revision
 fi
 test "$(cat .driver-revision)" = "$rev"
+# DroidDeck's runtime also binds the Mali node as a DRM render node and proot rewrites
+# /proc/self/fd/N to that guest name; the driver's readlink-only kbase test then misses the node.
+# kbase-node.patch falls back to comparing the node's device number with /dev/mali0's.
+if ! grep -q "DroidDeck's runtime also exposes the Mali node" driver/src/panfrost/lib/kmod/pan_kmod.c; then
+    patch -d driver -p1 --forward --quiet < "$R/kbase-node.patch"
+fi
 fetch() {
     local path=$1 hash=$2 url=$3
     if [[ ! -f $path ]]; then

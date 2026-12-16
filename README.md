@@ -25,8 +25,9 @@
 - [x] 在 WSL Ubuntu 中构建宿主机着色器工具、ARM64 无显示版和 Wayland 版 PanVK。补全 Mesa Wayland 加载代码和 Vulkan 头文件。
 - [x] 从原驱动包的 MIT 适配器源码重新编译 O3 版本，打包并校验 ELF 架构、glibc 依赖和 ZIP 完整性。
 - [x] 在 QEMU 中分别加载后端和按 DroidDeck 导入规则改名的适配器。两条路径均协商到 ICD 7，报告 Vulkan 1.4.363，能创建和销毁启用 Wayland 扩展的 Vulkan 实例。
-- [x] 完成 Android 应用构建。O3 debug 变体在 Windows 上验证编译通过（SDK 34 + NDK 27.3.13750724 + Kotlin 2.1 + CMake，资源合并正确）；完整可用 APK 走 CI：`tools/build_local.sh` 支持 `DROIDDECK_O3=1`，新增 [O3 CI workflow](.github/workflows/mali-o3-experimental.yml)（触发 `feature/xring-o3`）已跑通，产出 `com.droiddeck.launcher.mali.o3` / `0.3.2-xring-o3-alpha2` 的完整 APK 并发布到 [xring-o3-latest](https://github.com/seandreamer/DroidDeck-Mali/releases/tag/xring-o3-latest)（`DroidDeck-Xring-O3-debug.apk`，45.5 MB，SHA256 `c24a76cd09162fe7dd29b84256898b58b36e5c2b1bf27c146debe65911d8e707`）。待办：O3 驱动 ZIP（alpha2，本地 WSL 构建、gitignored）仍需发布供平板导入。
-- [ ] 平板方便调试后，先检查导入、实际 GPU 名称、设备枚举、逻辑设备创建和交换链呈现。确认不会回退到软件渲染，再启动 Steam。
+- [x] 完成 Android 应用构建。O3 debug 变体在 Windows 上验证编译通过（SDK 34 + NDK 27.3.13750724 + Kotlin 2.1 + CMake，资源合并正确）；完整可用 APK 走 CI：`tools/build_local.sh` 支持 `DROIDDECK_O3=1`，新增 [O3 CI workflow](.github/workflows/mali-o3-experimental.yml)（触发 `feature/xring-o3`）已跑通，产出 `com.droiddeck.launcher.mali.o3` / `0.3.2-xring-o3-alpha2` 的完整 APK 并发布到 [xring-o3-latest](https://github.com/seandreamer/DroidDeck-Mali/releases/tag/xring-o3-latest)（`DroidDeck-Xring-O3-debug.apk`，45.5 MB，SHA256 `c24a76cd09162fe7dd29b84256898b58b36e5c2b1bf27c146debe65911d8e707`）。待办：O3 驱动 ZIP（alpha3，本地 WSL 构建、gitignored）仍需发布供平板导入。
+- [x] 平板上修正 kbase 节点识别：DroidDeck 把 `/dev/mali0` 同时绑定为 `/dev/dri/renderD306`，proot 会把 `/proc/self/fd/N` 反翻译为该 guest 路径，而 PanVK 的 `pan_kmod_fd_is_kbase()` 只认 `/dev/mali*` 前缀，导致 kbase 后端被跳过（`VK_ERROR_INCOMPATIBLE_DRIVER`，vulkaninfo 报「Failed to detect any valid GPUs」）。[kbase-node.patch](tools/o3-panvk/kbase-node.patch) 在路径名不匹配时回退比较 `st_rdev` 与 `/dev/mali0` 的设备号；补丁已接入 [build.sh](tools/o3-panvk/build.sh)，产出 alpha3 驱动包（`7f1f8493…`）。平板上临时替换已安装驱动的 `libpanvk_backend.so` 验证：`kbase: physical device created`，gamescope 选中 `Mali-G2-Ultra-NX MC16`，会话不再秒退。排查用的临时探针见 [diag](tools/o3-panvk/diag/README.md)（仍留在平板上，验证后清理）。
+- [ ] 平板方便调试后，先检查导入、实际 GPU 名称、设备枚举、逻辑设备创建和交换链呈现。确认不会回退到软件渲染，再启动 Steam。**进度：导入、GPU 名称（Mali-G2-Ultra-NX MC16）、设备枚举、gamescope 设备选择已核实（2026-12-16，alpha3 后端）；交换链呈现待验证。Steam 客户端首次下载进行中。**
 - [ ] 验证 Gamescope、Steam 和 DXVK 的设备选择，检查是否需要补充 X11 WSI、DMA-BUF 或同步支持。若黑屏或卡死，停止实验并保留日志。
 - [ ] 按 [P5R 对照测试方案](docs/o3-p5r-zh.md) 重建基线，比较 720p、900p、冷缓存和热缓存，记录温控与帧时间。之后再决定是否调整默认值。
 
@@ -34,12 +35,13 @@
 
 | 文件 | 用途 |
 | --- | --- |
-| [O3 PanVK Alpha 1](artifacts/o3/DroidDeck-Xring-O3-PanVK-alpha1.zip) | 本地实验性 Linux 运行时驱动，约 6 MiB。需要 glibc 2.38 或更高，尚未在平板验证 |
+| [O3 PanVK Alpha 3](artifacts/o3/DroidDeck-Xring-O3-PanVK-alpha3.zip) | 本地实验性 Linux 运行时驱动，约 6 MiB。需要 glibc 2.38 或更高；平板已确认 GPU 枚举与 gamescope 设备选择，画面呈现待验 |
 | [SHA256SUMS](artifacts/o3/SHA256SUMS) | 当前构建的校验值。构建产物仅保留在本机 |
-| [构建脚本](tools/o3-panvk/build.sh) · [适配器生成](tools/o3-panvk/adapter.py) | 固定源码版本，补齐 Wayland 源文件，交叉编译并打包 |
+| [构建脚本](tools/o3-panvk/build.sh) · [适配器生成](tools/o3-panvk/adapter.py) | 固定源码版本，补齐 Wayland 源文件，应用 [kbase-node.patch](tools/o3-panvk/kbase-node.patch)，交叉编译并打包 |
 | [打包校验](tools/o3-panvk/package.py) · [Vulkan 探针](tools/o3-panvk/probe.c) | 模拟导入后的文件名及动态加载，不提交 GPU 工作 |
+| [kbase 排查记录](tools/o3-panvk/diag/README.md) · [probe](tools/o3-panvk/diag/kbase-probe.py) | proot 路径翻译导致 kbase 检测失效的探针与结论（临时放在平板运行时里，验证后清理） |
 
-**驱动包不能直接作为 APK 安装。** 原 G615 版应用可能拒绝 O3 型号。QEMU 测试未涉及真实 GPU、显示服务器或游戏。编译器对上游部分清屏颜色和纹理拷贝代码给出了可能未初始化的警告，仍需结合实机画面复查。
+**驱动包不能直接作为 APK 安装。** 原 G615 版应用可能拒绝 O3 型号。QEMU 测试未涉及真实 GPU、显示服务器或游戏。实机（小米平板 9 Pro Max，yingtian / Xring O3）上 alpha3 后端已让 PanVK 经 kbase 创建物理设备并被 gamescope 选中（Mali-G2-Ultra-NX MC16）；Steam 客户端首次下载与交换链呈现仍待观察。编译器对上游部分清屏颜色和纹理拷贝代码给出了可能未初始化的警告，仍需结合实机画面复查。
 
 当前电脑的 WSL Ubuntu 构建目录为 `~/dd-o3`。已有独立工具链和 ARM64 sysroot，在 WSL 中可按以下方式复查。脚本会复用构建目录，下载缺失的源码，不会自动配置新机器的工具链。
 

@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Diagnostic wrapper staged only for the O3 kbase bring-up. Runs a kbase ioctl probe, then the
+# real vulkaninfo unchanged so mali-check still sees the true result.
+python3 /usr/local/bin/o3-kbase-probe.py 2>&1
+exec /usr/bin/vulkaninfo "$@"
